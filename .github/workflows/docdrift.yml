@@ -1,0 +1,29 @@
+name: DocDrift
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  documentation-drift:
+    name: Check documentation drift
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install DocDrift and test dependencies
+        run: python -m pip install ".[test]"
+      - name: Run tests
+        run: python -m pytest
+      - name: Check README for drift
+        run: docdrift check .
