@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "docdrift"
+version = "0.1.0"
+description = "Find documentation drift between Python code and Markdown."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "rich>=13.0",
+    "typer>=0.12",
+]
+
+[project.optional-dependencies]
+semantic = ["sentence-transformers>=3.0"]
+llm = ["openai>=1.30"]
+test = ["pytest>=8.0"]
+ai = [
+    "sentence-transformers>=3.0",
+    "openai>=1.30",
+]
+
+[project.scripts]
+docdrift = "docdrift.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
