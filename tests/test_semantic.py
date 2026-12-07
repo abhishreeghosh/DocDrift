@@ -19,6 +19,8 @@ def test_chunk_markdown_tracks_lines_and_respects_size() -> None:
         (1, "first paragraph"),
         (3, "second paragraph"),
     ]
+    with pytest.raises(ValueError):
+        chunk_markdown(Path("README.md"), "text", max_chars=0)
 
 
 def test_retrieval_returns_nearest_chunk_first() -> None:
@@ -29,6 +31,10 @@ def test_retrieval_returns_nearest_chunk_first() -> None:
     assert cosine_similarity([1, 0], [1, 0]) == pytest.approx(1.0)
     with pytest.raises(ValueError):
         cosine_similarity([1], [1, 2])
+    with pytest.raises(ValueError):
+        cosine_similarity([float("nan")], [1])
+    with pytest.raises(ValueError):
+        retrieve_top_k([1, 0], [(near, [1, 0])], 0)
 
 
 def test_semantic_analysis_uses_retrieval_and_emits_judge_findings() -> None:

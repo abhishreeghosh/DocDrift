@@ -88,6 +88,33 @@ def test_method_calls_ignore_implicit_receiver_but_respect_positional_only(
     ]
 
 
+def test_collect_symbols_finds_nested_functions_and_conditional_methods(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "module.py").write_text(
+        "def outer(value):\n"
+        "    def inner(required, *, flag):\n"
+        "        return required, flag\n"
+        "    return inner(value, flag=True)\n"
+        "\n"
+        "class Service:\n"
+        "    if True:\n"
+        "        def save(self, value):\n"
+        "            return value\n",
+        encoding="utf-8",
+    )
+
+    symbols, findings = collect_symbols(tmp_path)
+
+    assert findings == []
+    inner = next(symbol for symbol in symbols if symbol.name == "inner")
+    save = next(symbol for symbol in symbols if symbol.name == "save")
+    assert inner.qualified_name == "module.outer.inner"
+    assert inner.required_keyword_only == ("flag",)
+    assert save.qualified_name == "module.Service.save"
+    assert save.parameters == ("value",)
+
+
 def test_unparseable_python_is_reported(tmp_path: Path) -> None:
     (tmp_path / "broken.py").write_text("def unfinished(:\n", encoding="utf-8")
 

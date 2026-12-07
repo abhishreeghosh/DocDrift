@@ -35,115 +35,96 @@ def discover_python_files(root: Path) -> list[Path]:
     )
 
 
-def _function_parameters(arguments: ast.arguments) -> tuple[str, ...]:
-    names = [arg.arg for arg in arguments.posonlyargs + arguments.args]
-    if arguments.vararg is not None:
-        names.append(f"*{arguments.vararg.arg}")
-    names.extend(arg.arg for arg in arguments.kwonlyargs)
-    if arguments.kwarg is not None:
-        names.append(f"**{arguments.kwarg.arg}")
-    return tuple(names)
+def _function_symbol(
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    qualified_name: str,
+    root: Path,
+    source: str,
+    *,
+    is_method: bool,
+) -> CodeSymbol:
+    args = node.args
+    positional = args.posonlyargs + args.args
+    decorator_names = {
+        decorator.id
+        if isinstance(decorator, ast.Name)
+        else decorator.attr
+        if isinstance(decorator, ast.Attribute)
+        else ""
+        for decorator in node.decorator_list
+    }
+    implicit_receiver = (
+        is_method
+        and "staticmethod" not in decorator_names
+        and bool(positional)
+        and positional[0].arg in {"self", "cls"}
+    )
+    effective_positional = positional[int(implicit_receiver) :]
+    parameters = [arg.arg for arg in effective_positional]
+    if args.vararg is not None:
+        parameters.append(f"*{args.vararg.arg}")
+    parameters.extend(arg.arg for arg in args.kwonlyargs)
+    if args.kwarg is not None:
+        parameters.append(f"**{args.kwarg.arg}")
+    required_keyword_only = tuple(
+        arg.arg
+        for arg, default in zip(args.kwonlyargs, args.kw_defaults)
+        if default is None
+    )
+    max_positional = None if args.vararg is not None else len(effective_positional)
+    return CodeSymbol(
+        name=node.name,
+        qualified_name=qualified_name,
+        path=root.as_posix(),
+        line=node.lineno,
+        parameters=tuple(parameters),
+        positional_parameters=tuple(arg.arg for arg in effective_positional),
+        positional_only=tuple(
+            arg.arg
+            for arg in args.posonlyargs
+            if not (implicit_receiver and arg is positional[0])
+        ),
+        required_positional=len(positional) - len(args.defaults) - int(implicit_receiver),
+        max_positional=max_positional,
+        keyword_only=tuple(arg.arg for arg in args.kwonlyargs),
+        required_keyword_only=required_keyword_only,
+        accepts_kwargs=args.kwarg is not None,
+        source=ast.get_source_segment(source, node) or "",
+    )
 
 
-def _visit_functions(
-    body: list[ast.stmt], module: str, root: Path, source: str, output: list[CodeSymbol]
+def _visit_scope(
+    body: list[ast.stmt],
+    scope: tuple[str, ...],
+    root: Path,
+    source: str,
+    output: list[CodeSymbol],
+    *,
+    class_scope: bool = False,
 ) -> None:
-    for node in body:
+    def visit(node: ast.AST, current_scope: tuple[str, ...], in_class: bool) -> None:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            args = node.args
-            positional = args.posonlyargs + args.args
-            required_positional = len(positional) - len(args.defaults)
-            max_positional = None if args.vararg is not None else len(positional)
-            required_keyword_only = tuple(
-                arg.arg
-                for arg, default in zip(args.kwonlyargs, args.kw_defaults)
-                if default is None
-            )
-            segment = ast.get_source_segment(source, node) or ""
             output.append(
-                CodeSymbol(
-                    name=node.name,
-                    qualified_name=f"{module}.{node.name}",
-                    path=root.as_posix(),
-                    line=node.lineno,
-                    parameters=_function_parameters(args),
-                    positional_parameters=tuple(
-                        arg.arg for arg in args.posonlyargs + args.args
-                    ),
-                    positional_only=tuple(arg.arg for arg in args.posonlyargs),
-                    required_positional=required_positional,
-                    max_positional=max_positional,
-                    keyword_only=tuple(arg.arg for arg in args.kwonlyargs),
-                    required_keyword_only=required_keyword_only,
-                    accepts_kwargs=args.kwarg is not None,
-                    source=segment,
+                _function_symbol(
+                    node,
+                    ".".join((*current_scope, node.name)),
+                    root,
+                    source,
+                    is_method=in_class,
                 )
             )
-        elif isinstance(node, ast.ClassDef):
-            _visit_class_methods(node, f"{module}.{node.name}", root, source, output)
+            for child in node.body:
+                visit(child, (*current_scope, node.name), False)
+            return
+        if isinstance(node, ast.ClassDef):
+            for child in node.body:
+                visit(child, (*current_scope, node.name), True)
+            return
+        for child in ast.iter_child_nodes(node):
+            visit(child, current_scope, in_class)
 
-
-def _visit_class_methods(
-    node: ast.ClassDef, module: str, root: Path, source: str, output: list[CodeSymbol]
-) -> None:
-    for child in node.body:
-        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            args = child.args
-            positional = args.posonlyargs + args.args
-            decorator_names = {
-                decorator.id
-                if isinstance(decorator, ast.Name)
-                else decorator.attr
-                if isinstance(decorator, ast.Attribute)
-                else ""
-                for decorator in child.decorator_list
-            }
-            implicit_receiver = (
-                "staticmethod" not in decorator_names
-                and bool(positional)
-                and positional[0].arg in {"self", "cls"}
-            )
-            effective_positional = positional[int(implicit_receiver) :]
-            parameter_names = [arg.arg for arg in effective_positional]
-            if args.vararg is not None:
-                parameter_names.append(f"*{args.vararg.arg}")
-            parameter_names.extend(arg.arg for arg in args.kwonlyargs)
-            if args.kwarg is not None:
-                parameter_names.append(f"**{args.kwarg.arg}")
-            required_positional = (
-                len(positional) - len(args.defaults) - int(implicit_receiver)
-            )
-            max_positional = None if args.vararg is not None else len(positional)
-            if max_positional is not None:
-                max_positional -= int(implicit_receiver)
-            required_keyword_only = tuple(
-                arg.arg
-                for arg, default in zip(args.kwonlyargs, args.kw_defaults)
-                if default is None
-            )
-            output.append(
-                CodeSymbol(
-                    name=child.name,
-                    qualified_name=f"{module}.{child.name}",
-                    path=root.as_posix(),
-                    line=child.lineno,
-                    parameters=tuple(parameter_names),
-                    positional_parameters=tuple(
-                        arg.arg for arg in effective_positional
-                    ),
-                    positional_only=tuple(
-                        arg.arg
-                        for arg in args.posonlyargs
-                        if not (implicit_receiver and arg is positional[0])
-                    ),
-                    required_positional=required_positional,
-                    max_positional=max_positional,
-                    keyword_only=tuple(arg.arg for arg in args.kwonlyargs),
-                    required_keyword_only=required_keyword_only,
-                    accepts_kwargs=args.kwarg is not None,
-                    source=ast.get_source_segment(source, child) or "",
-                )
-            )
+    for statement in body:
+        visit(statement, scope, class_scope)
 
 
 def collect_symbols(root: Path) -> tuple[list[CodeSymbol], list[Finding]]:
@@ -167,7 +148,7 @@ def collect_symbols(root: Path) -> tuple[list[CodeSymbol], list[Finding]]:
             )
             continue
         module = relative.with_suffix("").as_posix().replace("/", ".")
-        _visit_functions(tree.body, module, relative, source, symbols)
+        _visit_scope(tree.body, (module,), relative, source, symbols)
     return symbols, findings
 
 
