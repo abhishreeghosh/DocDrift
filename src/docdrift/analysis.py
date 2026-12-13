@@ -195,6 +195,8 @@ def _references(line: str) -> list[tuple[str, str, bool]]:
     inline_spans = [match.span() for match in _INLINE_CODE_RE.finditer(line)]
     for match in _CALL_RE.finditer(line):
         in_code = any(start <= match.start() < end for start, end in inline_spans)
+        if not in_code and match.end(1) != match.start(2) - 1:
+            continue
         references.append((match.group(1), match.group(2), in_code))
     for match in _INLINE_CODE_RE.finditer(line):
         token = match.group(1).strip()

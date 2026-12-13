@@ -62,6 +62,32 @@ def test_static_checks_find_stale_names_and_incompatible_calls(tmp_path: Path) -
     ]
 
 
+def test_parenthetical_prose_is_not_treated_as_function_calls(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "module.py").write_text(
+        "def run(value):\n"
+        "    return value\n",
+        encoding="utf-8",
+    )
+    symbols, _ = collect_symbols(tmp_path)
+    findings = analyze_markdown(
+        Path("README.md"),
+        "True positives (TP) and false positives (FP) are counts.\n"
+        "JSON (or null) represents an undefined metric.\n"
+        "The expression `TP / (TP + FP)` is a precision formula.\n",
+        symbols,
+    )
+
+    assert findings == []
+    assert [
+        finding.rule_id
+        for finding in analyze_markdown(
+            Path("README.md"), "`run (1, 2)` is invalid.\n", symbols
+        )
+    ] == ["signature_mismatch"]
+
+
 def test_method_calls_ignore_implicit_receiver_but_respect_positional_only(
     tmp_path: Path,
 ) -> None:
