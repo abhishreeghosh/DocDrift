@@ -16,7 +16,14 @@ dependencies = [
 [project.optional-dependencies]
 semantic = ["sentence-transformers>=3.0"]
 llm = ["openai>=1.30"]
-test = ["pytest>=8.0"]
+web = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+]
+test = [
+    "httpx>=0.27",
+    "pytest>=8.0",
+]
 ai = [
     "sentence-transformers>=3.0",
     "openai>=1.30",
@@ -27,6 +34,9 @@ docdrift = "docdrift.cli:app"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+docdrift = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

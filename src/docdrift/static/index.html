@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>DocDrift — Documentation check</title>
+    <link rel="stylesheet" href="/assets/styles.css">
+    <script src="/assets/app.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <div class="brand-mark" aria-hidden="true">D</div>
+        <div>
+          <p class="eyebrow">LOCAL DOCUMENTATION CHECKER</p>
+          <h1>Keep docs in sync with code.</h1>
+          <p class="intro">Scan a Python project for stale function references and signature mismatches.</p>
+        </div>
+      </header>
+
+      <section class="panel" aria-labelledby="scan-heading">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">STATIC SCAN</p>
+            <h2 id="scan-heading">Choose what to check</h2>
+          </div>
+          <span class="local-badge"><span aria-hidden="true"></span> Runs on this computer</span>
+        </div>
+
+        <form id="scan-form">
+          <label for="project-path">Project folder path</label>
+          <input
+            id="project-path"
+            name="project_path"
+            type="text"
+            placeholder="C:\Users\you\Projects\my-app"
+            autocomplete="off"
+            required
+          >
+          <p class="help">Enter the full path to your Python project folder.</p>
+
+          <label for="docs-paths">Markdown files or folders</label>
+          <textarea id="docs-paths" name="docs" rows="3" spellcheck="false">README.md</textarea>
+          <p class="help">One path per line, relative to the project folder. Example: README.md and docs/</p>
+
+          <div class="form-footer">
+            <p id="privacy-note">Source and documentation stay local. AI checks are not used here.</p>
+            <button id="scan-button" type="submit">
+              <span class="button-label">Check documentation</span>
+              <span class="spinner" aria-hidden="true"></span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section id="results" class="results" aria-live="polite" aria-busy="false">
+        <div id="status" class="status empty-state">
+          <div class="empty-icon" aria-hidden="true">↗</div>
+          <h2>Ready when you are</h2>
+          <p>Choose a project folder above to see documentation findings.</p>
+        </div>
+        <div id="finding-list"></div>
+      </section>
+
+      <footer>
+        <span>DocDrift</span>
+        <span>Local-only · No source upload · No API key required</span>
+      </footer>
+    </main>
+  </body>
+</html>

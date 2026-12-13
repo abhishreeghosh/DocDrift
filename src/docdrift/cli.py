@@ -108,5 +108,29 @@ def check(
     raise typer.Exit(code=1 if findings else 0)
 
 
+@app.command()
+def serve(
+    port: Annotated[
+        int,
+        typer.Option("--port", min=1, max=65535, help="Local web UI port."),
+    ] = 8000,
+) -> None:
+    """Run the local browser interface at http://127.0.0.1."""
+    try:
+        import uvicorn
+
+        from docdrift.web import app as web_app
+    except ImportError as error:
+        error_console.print(
+            "[red]docdrift:[/red] The web interface needs optional dependencies. "
+            "Install them with [bold]python -m pip install 'docdrift[web]'[/bold]."
+        )
+        raise typer.Exit(code=2) from error
+
+    console.print(f"DocDrift web UI: http://127.0.0.1:{port}")
+    console.print("Local only; press Ctrl+C to stop.")
+    uvicorn.run(web_app, host="127.0.0.1", port=port, log_level="info")
+
+
 if __name__ == "__main__":
     app()
