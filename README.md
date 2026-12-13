@@ -34,6 +34,32 @@ docdrift check . --format json
 
 The command exits with status `0` when no findings are reported, `1` when drift is found, and `2` for invalid input or analysis/configuration errors. Finding records include the rule, severity, message, path, line, confidence, and evidence.
 
+## Local browser interface
+
+Install the optional web dependencies from the repository root, then start the local UI:
+
+```shell
+python -m pip install ".[web]"
+docdrift serve
+```
+
+Open the printed `http://127.0.0.1:8000` address in your browser. Enter the full path to a Python project and the Markdown paths to scan (one per line, relative to that project). For example:
+
+```text
+Project folder: C:\Users\you\Projects\my-app
+Markdown paths:
+README.md
+docs/
+```
+
+Use `docdrift serve --port 8123` to select another local port. Stop the server with Ctrl+C. The UI runs static checks only. The server binds to `127.0.0.1`, restricts accepted hosts, rejects cross-origin requests, and serves the UI and API from one origin. It does not expose a network listener or upload source files. Treat the local service as trusted: it scans the project path you enter with your current Windows user permissions. AI checks remain available only through the opt-in CLI flags.
+
+On Windows, if `docdrift` is not on PATH, invoke it through Python:
+
+```powershell
+py -m docdrift.cli serve
+```
+
 ## Optional semantic and LLM checks
 
 Static checks need no model downloads, credentials, or runtime network access. To enable semantic retrieval and LLM judgments, install the optional dependencies:
@@ -76,7 +102,7 @@ The first semantic run may download the embedding model. By default, DocDrift us
 ## Development
 
 ```shell
-python -m pip install -e ".[test]"
+python -m pip install -e ".[test,web]"
 python -m pytest
 ```
 
