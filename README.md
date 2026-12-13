@@ -81,3 +81,16 @@ python -m pytest
 ```
 
 Tests use healthy and deliberately defective fixture projects. Retrieval and judge behavior are tested with fakes, so the suite does not require credentials, model downloads, or network access.
+
+## Offline evaluation
+
+Run the small, deterministic known-drift corpus from the repository root:
+
+```shell
+python benchmarks/run.py
+python benchmarks/run.py --json
+```
+
+The corpus includes valid documentation references and planted stale-name and incompatible-signature defects. The report matches findings by documentation path, line, and rule, then counts true positives (TP), false positives (FP), and false negatives (FN). Precision is `TP / (TP + FP)` and recall is `TP / (TP + FN)`; a metric is reported as `null` in JSON (or `undefined` in text) when its denominator is zero. The benchmark exits nonzero when any false positive or false negative is observed.
+
+This is a regression fixture, not a representative sample of real repositories and not evidence of general detection accuracy. It only measures the labeled static checks in this small corpus; it does not evaluate semantic/LLM judgments or establish live-provider behavior. Expand and independently review the corpus before using its metrics to make broader accuracy claims.
